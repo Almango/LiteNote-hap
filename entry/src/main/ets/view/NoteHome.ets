@@ -2,45 +2,72 @@ import common from '@ohos.app.ability.common';
 import {GetAllNoteFunction} from "ets/viewmodel/Note";
 import {GET} from "ets/model/Note";
 
+class NoteDataSource implements IDataSource {
+  private notes: GET[] = []
+  private listeners: Set<DataChangeListener> = new Set<DataChangeListener>()
+
+  totalCount(): number {
+    return this.notes.length
+  }
+
+  getData(index: number): GET {
+    return this.notes[index]
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    this.listeners.add(listener)
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    this.listeners.delete(listener)
+  }
+
+  setNotes(notes: GET[]): void {
+    this.notes = notes
+    this.listeners.forEach((listener: DataChangeListener) => {
+      listener.onDataReloaded()
+    })
+  }
+}
 
 @ComponentV2
 export struct NoteHome {
   @Local Context:common.UIAbilityContext  = getContext(this) as common.UIAbilityContext;
   @Consumer('NavPathStack') MainStack: NavPathStack = new NavPathStack();
-  @Local List: GET[] = []
+  private notes: NoteDataSource = new NoteDataSource()
 
   async aboutToAppear(): Promise<void> {
-    this.List = await GetAllNoteFunction(this.Context)
+    this.notes.setNotes(await GetAllNoteFunction(this.Context))
   }
   build() {
     Column(){
-      Scroll(){
-        WaterFlow() {
-          ForEach(this.List, (item: GET) => {
-            FlowItem() {
-              Column() {
-                Text(item.title).fontSize(16).fontColor('#333').fontWeight(FontWeight.Medium)
-                Text(item.content).fontSize(13).fontColor('#666').margin({top:8}).maxLines(4).textOverflow({ overflow: TextOverflow.Ellipsis })
-                // Text(item.update).fontSize(10).fontColor('#999').margin({top:8})
-              }
-              .width('100%')
-              .padding(12)
-              .borderRadius(12)
-              .backgroundColor(Color.White)
-              .alignItems(HorizontalAlign.Start)
-              .clip(true)
-            }.onClick(()=>{
-              this.MainStack.pushPath({ name: 'NoteContent', param: item.id});
-              console.log(`你点击了id：${item.id}`)
-            })
+      WaterFlow() {
+        LazyForEach(this.notes, (item: GET) => {
+          FlowItem() {
+            Column() {
+              Text(item.title).fontSize(16).fontColor('#333').fontWeight(FontWeight.Medium)
+              Text(item.content).fontSize(13).fontColor('#666').margin({top:8}).maxLines(4).textOverflow({ overflow: TextOverflow.Ellipsis })
+              // Text(item.update).fontSize(10).fontColor('#999').margin({top:8})
+            }
+            .width('100%')
+            .padding(12)
+            .borderRadius(12)
+            .backgroundColor(Color.White)
+            .alignItems(HorizontalAlign.Start)
+            .clip(true)
+          }.onClick(()=>{
+            this.MainStack.pushPath({ name: 'NoteContent', param: item.id});
+            console.log(`你点击了id：${item.id}`)
           })
-        }
-        .columnsTemplate('1fr 1fr')
-        .columnsGap(10)
-        .rowsGap(10)
-        .padding(12)
-      }.edgeEffect(EdgeEffect.Spring)
-
+        }, (item: GET): string => `${item.id}`)
+      }
+      .columnsTemplate('1fr 1fr')
+      .columnsGap(10)
+      .rowsGap(10)
+      .padding(12)
+      .width('100%')
+      .height('100%')
+      .edgeEffect(EdgeEffect.Spring)
 
       Button(){
         Image($r('app.media.plus')).width(26).fillColor('#333')
